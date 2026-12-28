@@ -22,6 +22,7 @@ Environment (never commit keys):
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import math
 import os
@@ -77,7 +78,7 @@ def http_json(url: str, payload=None, headers: dict | None = None):
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
                 return json.loads(resp.read().decode())
-        except (TimeoutError, urllib.error.URLError) as exc:
+        except (TimeoutError, urllib.error.URLError, http.client.HTTPException) as exc:
             last = exc
             time.sleep(2 * (attempt + 1))
     raise last  # type: ignore[misc]
