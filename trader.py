@@ -40,7 +40,7 @@ RACE_END = datetime(2027, 1, 2, 23, 47, tzinfo=timezone.utc).timestamp()
 NO_NEW_BUYS_AFTER = datetime(2027, 1, 2, 12, 0, tzinfo=timezone.utc).timestamp()
 END_CUTOFF = datetime(2027, 1, 9, 23, 59, tzinfo=timezone.utc).timestamp()
 
-CORE_MIN_ASK, CORE_BUDGET, CORE_CAP = 0.980, 0.55, 0.04
+CORE_MIN_ASK, CORE_BUDGET, CORE_CAP = 0.980, 0.62, 0.04
 SAT_MIN_ASK, SAT_BUDGET, SAT_CAP = 0.920, 0.30, 0.025
 MAX_ASK = 0.999
 MIN_VOL24 = 40_000.0
