@@ -65,20 +65,27 @@ def log(msg: str) -> None:
 
 
 def http_json(url: str, payload=None, headers: dict | None = None):
-    data = json.dumps(payload).encode() if payload is not None else None
-    req = urllib.request.Request(
-        url,
-        data=data,
-        method="POST" if payload is not None else "GET",
-        headers={"User-Agent": USER_AGENT, "Accept": "application/json",
-                 "Content-Type": "application/json", **(headers or {})},
-    )
+    """JSON over curl: urllib reads through this proxy truncate chunked
+    bodies (IncompleteRead), curl does not."""
+    import subprocess
+
+    cmd = ["curl", "-sS", "--max-time", "60",
+           "-H", f"User-Agent: {USER_AGENT}",
+           "-H", "Accept: application/json",
+           "-H", "Content-Type: application/json"]
+    for key, val in (headers or {}).items():
+        cmd += ["-H", f"{key}: {val}"]
+    if payload is not None:
+        cmd += ["-X", "POST", "--data-binary", json.dumps(payload)]
+    cmd.append(url)
     last: Exception | None = None
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                return json.loads(resp.read().decode())
-        except (TimeoutError, urllib.error.URLError, http.client.HTTPException) as exc:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+            if proc.returncode != 0:
+                raise RuntimeError(f"curl rc={proc.returncode}: {proc.stderr[:200]}")
+            return json.loads(proc.stdout)
+        except (RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
             last = exc
             time.sleep(2 * (attempt + 1))
     raise last  # type: ignore[misc]
@@ -240,12 +247,15 @@ class Trader:
             return True
         try:
             accepted = self.api("/v1/orders", order)
-        except urllib.error.HTTPError as exc:
-            log(f"REFUSED {side} {symbol}: HTTP {exc.code} "
-                f"{exc.read().decode(errors='replace')[:200]}")
+        except Exception as exc:
+            log(f"REFUSED {side} {symbol}: {exc!r}")
             self.save_state()
             return False
         o = accepted.get("order") or {}
+        if not o:
+            log(f"REFUSED {side} {symbol}: {json.dumps(accepted)[:200]}")
+            self.save_state()
+            return False
         log(f"{side} {symbol} {order.get('notional') or order.get('qty')} "
             f"id={cid} status={o.get('status')} filled={o.get('filled_qty')}")
         self.save_state()
